@@ -1,0 +1,236 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FuelRoute — Optimal Fuel Stops Across the USA</title>
+    <meta
+      name="description"
+      content="Plan the most cost-effective fuel stops along any driving route in the United States."
+    />
+
+    <!-- Fonts: display, body, and monospace -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Leaflet map library -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+  </head>
+  <body>
+    <!-- Three.js animated globe background -->
+    <canvas id="globe-canvas"></canvas>
+
+    <div class="wrap">
+      <!-- ============================= HERO ============================= -->
+      <header class="hero">
+        <div class="topbar">
+          <div class="brand">
+            <span class="dot"></span>
+            <b>FuelRoute&nbsp;//&nbsp;Mission Control</b>
+          </div>
+
+          <div class="right">
+            <span class="meta" id="health-meta">Booting telemetry…</span>
+
+            <button
+              class="theme-toggle"
+              id="theme-toggle"
+              title="Toggle light / dark mode"
+              aria-label="Toggle theme"
+            >
+              ☀️
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-center">
+          <div class="eyebrow">Cost-Optimized Fuel Routing</div>
+
+          <h1>
+            Drive smarter.<br />
+            <span class="grad">Spend less on fuel.</span>
+          </h1>
+
+          <p class="lead">
+            Enter any two locations within the United States. The application
+            maps the complete route, identifies the most cost-effective fuel
+            stations within a 500-mile vehicle range, and calculates the total
+            fuel cost — all using a single routing request.
+          </p>
+
+          <!-- Route search panel -->
+          <section class="panel" aria-label="Route search">
+            <div class="field-row">
+              <div class="field">
+                <label for="start">Start</label>
+
+                <div class="ac">
+                  <input
+                    id="start"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="e.g. New York, NY"
+                  />
+                  <ul class="ac-list" id="start-list"></ul>
+                </div>
+              </div>
+
+              <button
+                class="swap"
+                id="swap"
+                title="Swap start and destination"
+                aria-label="Swap locations"
+              >
+                ⇄
+              </button>
+
+              <div class="field">
+                <label for="finish">Destination</label>
+
+                <div class="ac">
+                  <input
+                    id="finish"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="e.g. Chicago, IL"
+                  />
+                  <ul class="ac-list" id="finish-list"></ul>
+                </div>
+              </div>
+            </div>
+
+            <button class="go" id="go">Optimize Route</button>
+
+            <div class="examples" id="examples">
+              <span class="chip" data-s="New York, NY" data-f="Chicago, IL">
+                NYC → Chicago
+              </span>
+
+              <span
+                class="chip"
+                data-s="Los Angeles, CA"
+                data-f="Las Vegas, NV"
+              >
+                LA → Las Vegas
+              </span>
+
+              <span class="chip" data-s="Dallas, TX" data-f="Denver, CO">
+                Dallas → Denver
+              </span>
+
+              <span
+                class="chip"
+                data-s="Seattle, WA"
+                data-f="San Francisco, CA"
+              >
+                Seattle → San Francisco
+              </span>
+
+              <span class="chip" data-s="Miami, FL" data-f="Atlanta, GA">
+                Miami → Atlanta
+              </span>
+            </div>
+
+            <div class="err" id="err"></div>
+          </section>
+        </div>
+
+        <div class="scrollcue" id="scrollcue">
+          ↓ Scroll to view route results
+        </div>
+      </header>
+
+      <!-- ============================ RESULTS =========================== -->
+      <section class="results" id="results">
+        <div class="results-head">
+          <h2>Route Plan</h2>
+          <span class="route-label" id="route-label"></span>
+        </div>
+
+        <div class="grid">
+          <div id="map"></div>
+
+          <aside class="summary">
+            <div class="card bigcost">
+              <div class="k">Total Fuel Cost</div>
+              <div class="v" id="big-cost">$0.00</div>
+            </div>
+
+            <div class="stats">
+              <div class="stat">
+                <div class="k">Distance</div>
+                <div class="v" id="stat-dist">0</div>
+                <div class="u">miles</div>
+              </div>
+
+              <div class="stat">
+                <div class="k">Fuel Required</div>
+                <div class="v" id="stat-gal">0</div>
+                <div class="u">gallons</div>
+              </div>
+
+              <div class="stat">
+                <div class="k">Fuel Stops</div>
+                <div class="v" id="stat-stops">0</div>
+                <div class="u">stops</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="stops-title">Fuel Stops (Lowest-Cost Strategy)</div>
+              <div id="stops"></div>
+            </div>
+
+            <div class="card">
+              <div class="timings" id="timings"></div>
+            </div>
+
+            <div class="card">
+              <div class="stops-title">Assumptions</div>
+              <ul class="assumptions" id="assumptions"></ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <footer>
+        Built with Django + DRF · OSRM Routing · Leaflet · Three.js
+        <br />
+        Optimized to use a single routing API request per trip.
+      </footer>
+    </div>
+
+    <!-- Loading overlay -->
+    <div class="loader" id="loader">
+      <div style="display: grid; place-items: center">
+        <div class="ring"></div>
+        <div class="msg" id="loader-msg">Calculating optimal route...</div>
+      </div>
+    </div>
+
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Leaflet -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+
+    <script src="{% static 'js/globe.js' %}"></script>
+    <script src="{% static 'js/app.js' %}"></script>
+  </body>
+</html>
